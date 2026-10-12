@@ -30,6 +30,7 @@ std::string AcceleratorName(int key_code, bool ctrl_or_cmd, bool alt,
     switch (key_code) {
       case 'N': return "new-workspace";
       case 'J': return "downloads";
+      case 'T': return "reopen-closed";
       case 0x09: return "prev-tab";  // Ctrl+Shift+Tab, VK_TAB = 0x09
       default: break;
     }
@@ -47,6 +48,7 @@ std::string AcceleratorName(int key_code, bool ctrl_or_cmd, bool alt,
     case 'J': return "downloads";
     case 'F': return "find";
     case 'B': return "bookmarks";
+    case 'P': return "print";
     case 0x09: return "next-tab";   // Ctrl+Tab
     case 0xBB: return "zoom-in";    // Ctrl+Plus
     case 0xBD: return "zoom-out";   // Ctrl+Minus

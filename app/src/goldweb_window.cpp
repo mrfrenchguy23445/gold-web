@@ -88,6 +88,126 @@ void LaunchWithDefaultApp(const std::string& target) {
   }
 }
 
+// Reader mode. Injected into the page itself, because a content page has no
+// bridge back to the chrome and this needs nothing back: it finds the densest
+// run of prose, drops everything else, and paints a calm reading column over the
+// top. Running it again removes it, so it doubles as a toggle. Text is copied
+// with textContent, never as HTML, so the page's own markup cannot ride along.
+const char kReaderScript[] = R"GOLDREADER(
+(function () {
+  var ID = "__goldweb_reader__";
+  var old = document.getElementById(ID);
+  if (old) { old.remove(); return; }
+
+  function textScore(el) {
+    var ps = el.querySelectorAll("p");
+    var n = 0;
+    for (var i = 0; i < ps.length; i++) {
+      var t = (ps[i].innerText || "").replace(/\s+/g, " ").trim();
+      if (t.length > 55) n += t.length;
+    }
+    return n;
+  }
+
+  var candidates = [];
+  var selectors = ["article", "[role=main]", "main"];
+  for (var s = 0; s < selectors.length; s++) {
+    var found = document.querySelectorAll(selectors[s]);
+    for (var f = 0; f < found.length; f++) candidates.push(found[f]);
+  }
+  if (!candidates.length) {
+    var divs = document.querySelectorAll("div, section");
+    for (var d = 0; d < divs.length; d++) candidates.push(divs[d]);
+  }
+
+  var best = null, bestScore = 0;
+  for (var c = 0; c < candidates.length; c++) {
+    var score = textScore(candidates[c]);
+    if (score > bestScore) { bestScore = score; best = candidates[c]; }
+  }
+  if (!best || bestScore < 200) best = document.body;
+
+  var titleEl = best.querySelector("h1") || document.querySelector("h1");
+  var title = (titleEl && titleEl.innerText ? titleEl.innerText : document.title) || "";
+  title = title.replace(/\s+/g, " ").trim();
+
+  var nodes = best.querySelectorAll("h2, h3, p, blockquote");
+  var parts = [];
+  for (var n = 0; n < nodes.length; n++) {
+    var node = nodes[n];
+    var text = (node.innerText || "").replace(/\s+/g, " ").trim();
+    if (text.length < 40) continue;
+    var tag = node.tagName === "BLOCKQUOTE" ? "blockquote" : (node.tagName === "P" ? "p" : "h");
+    parts.push({ tag: tag, text: text });
+    if (parts.length >= 400) break;
+  }
+
+  var overlay = document.createElement("div");
+  overlay.id = ID;
+  overlay.setAttribute("style", [
+    "position:fixed", "inset:0", "z-index:2147483647", "overflow:auto",
+    "background:#0b0b0d", "color:#e9e9ec",
+    "font:18px/1.7 ui-serif,Georgia,'Times New Roman',serif",
+    "padding:64px 24px 96px"
+  ].join(";"));
+
+  var column = document.createElement("div");
+  column.setAttribute("style", "max-width:680px;margin:0 auto");
+
+  var head = document.createElement("div");
+  head.setAttribute("style",
+    "display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px;" +
+    "font:13px/1.4 ui-sans-serif,system-ui,sans-serif;color:#9a9aa2;letter-spacing:.08em;text-transform:uppercase");
+  var tag = document.createElement("span");
+  tag.textContent = "Reader";
+  var close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "Close reader";
+  close.setAttribute("style",
+    "font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;" +
+    "background:transparent;color:#e0b84c;border:1px solid #3a3a41;border-radius:8px;padding:6px 12px");
+  close.addEventListener("click", function () { overlay.remove(); });
+  head.appendChild(tag);
+  head.appendChild(close);
+  column.appendChild(head);
+
+  var h1 = document.createElement("h1");
+  h1.textContent = title || "Reader";
+  h1.setAttribute("style",
+    "font:600 34px/1.25 ui-serif,Georgia,serif;margin:20px 0 8px;color:#f4f4f6");
+  column.appendChild(h1);
+
+  var rule = document.createElement("div");
+  rule.setAttribute("style", "height:1px;background:#2a2a30;margin:20px 0 28px");
+  column.appendChild(rule);
+
+  for (var p = 0; p < parts.length; p++) {
+    var item = parts[p];
+    var el = document.createElement(item.tag === "h" ? "h2" : item.tag);
+    el.textContent = item.text;
+    if (item.tag === "h") {
+      el.setAttribute("style", "font:600 24px/1.35 ui-serif,Georgia,serif;margin:32px 0 10px;color:#f4f4f6");
+    } else if (item.tag === "blockquote") {
+      el.setAttribute("style", "margin:18px 0;padding-left:18px;border-left:3px solid #e0b84c;color:#c9c9d0");
+    } else {
+      el.setAttribute("style", "margin:0 0 18px");
+    }
+    column.appendChild(el);
+  }
+
+  if (!parts.length) {
+    var empty = document.createElement("p");
+    empty.textContent = "No article text found on this page.";
+    empty.setAttribute("style", "color:#9a9aa2");
+    column.appendChild(empty);
+  }
+
+  overlay.appendChild(column);
+  (document.body || document.documentElement).appendChild(overlay);
+  overlay.scrollTop = 0;
+})();
+)GOLDREADER";
+
 }  // namespace
 
 GoldWebWindowDelegate::GoldWebWindowDelegate(std::string profile_dir)
@@ -503,6 +623,14 @@ void GoldWebWindowDelegate::OnChromeCommand(
     browser->Reload();
   } else if (command == "nav:stop") {
     browser->StopLoad();
+  } else if (command == "tab:print") {
+    // CEF opens the platform print dialog for the page.
+    browser->GetHost()->Print();
+  } else if (command == "tab:reader") {
+    // The reader overlay lives in the page; running it again closes it.
+    if (browser->GetMainFrame()) {
+      browser->GetMainFrame()->ExecuteJavaScript(kReaderScript, CefString(), 0);
+    }
   } else if (command == "nav:zoom") {
     const std::string direction =
         (args && args->HasKey("direction"))

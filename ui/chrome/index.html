@@ -59,6 +59,9 @@
       <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" /></symbol>
       <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-3.6-3.6M11 8.5v5M8.5 11h5" /></symbol>
       <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-3.6-3.6M8.5 11h5" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M7 6V3L2 8l5 5V9a8 8 0 1 1 8 8h-2a6 6 0 1 0-6-6" /></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 4h10v4H7zM7 13h10v7H7zM5 8h14a2 2 0 0 1 2 2v5h-4v5H7v-5H3V10a2 2 0 0 1 2-2z" /></symbol>
+      <symbol id="i-reader" viewBox="0 0 24 24"><path d="M4 5h7a3 3 0 0 1 3 3v11a2.5 2.5 0 0 0-2.5-2.5H4z" /><path d="M20 5h-4a3 3 0 0 0-3 3v11a2.5 2.5 0 0 1 2.5-2.5H20z" /></symbol>
       <symbol id="i-close-small" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></symbol>
       <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></symbol>
     </svg>
@@ -518,6 +521,11 @@
                       <div class="row__text"><div class="row__title">Reopen your tabs</div><div class="row__desc">Bring back the tabs you had open last time. Kept on this device only.</div></div>
                       <button class="switch" data-toggle data-setting="restoreSession" aria-label="Reopen your tabs"></button>
                     </div>
+                    <div class="row">
+                      <div class="row__icon"><svg><use href="#i-trash" /></svg></div>
+                      <div class="row__text"><div class="row__title">Clear saved session</div><div class="row__desc">Forget the last tabs Gold-Web remembered.</div></div>
+                      <button class="btn btn--soft" id="session-clear">Clear session</button>
+                    </div>
                   </div>
                 </section>
 
@@ -626,7 +634,7 @@
             </div>
           </section>
 
-          <!-- generic placeholder for menu destinations not built yet -->
+          <!-- fallback for unknown goldweb:// destinations -->
           <section class="page" data-page="placeholder">
             <div class="doc">
               <div class="doc__eyebrow">Coming up</div>
@@ -641,6 +649,7 @@
     <!-- ---------------------------------------------------------- popovers -->
     <div class="popover" id="menu" hidden>
       <button class="menu-item" data-action="newtab"><svg><use href="#i-plus" /></svg>New tab<span class="menu-hint">Ctrl T</span></button>
+      <button class="menu-item" data-action="reopen-closed"><svg><use href="#i-undo" /></svg>Reopen closed tab<span class="menu-hint">Ctrl Shift T</span></button>
       <button class="menu-item" data-action="new-workspace"><svg><use href="#i-workspace" /></svg>New workspace<span class="menu-hint">Ctrl Shift N</span></button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="history"><svg><use href="#i-history" /></svg>History<span class="menu-hint">Ctrl H</span></button>
@@ -652,6 +661,8 @@
       <button class="menu-item" data-action="zoom-reset"><svg><use href="#i-reset" /></svg>Reset zoom<span class="menu-hint">Ctrl 0</span></button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="find"><svg><use href="#i-search" /></svg>Find in page<span class="menu-hint">Ctrl F</span></button>
+      <button class="menu-item" data-action="print"><svg><use href="#i-print" /></svg>Print<span class="menu-hint">Ctrl P</span></button>
+      <button class="menu-item" data-action="reader"><svg><use href="#i-reader" /></svg>Reader mode</button>
       <button class="menu-item" data-action="appearance"><svg><use href="#i-palette" /></svg>Customise<span class="menu-hint">Ctrl ,</span></button>
       <button class="menu-item" data-action="privacy"><svg><use href="#i-shield" /></svg>Protection Centre</button>
       <button class="menu-item" data-action="settings"><svg><use href="#i-settings" /></svg>Settings</button>

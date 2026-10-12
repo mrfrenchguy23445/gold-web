@@ -107,6 +107,9 @@ let activeId = null;
 let seq = 0;
 let dragId = null;
 
+// Recently closed tabs, so Ctrl+Shift+T can reopen one.
+let closedTabs = [];
+
 /* ---------------------------------------------------------- workspaces */
 
 // A workspace is a named set of tabs. A tab belongs to exactly one, and the tab
@@ -535,7 +538,12 @@ function addTab(page = "newtab", title) {
 function closeTab(id) {
   const i = tabs.findIndex((t) => t.id === id);
   if (i === -1) return;
-  const ws = tabs[i].workspace;
+  const closing = tabs[i];
+  if (closing && closing.external && closing.url) {
+    closedTabs.unshift({ url: closing.url, title: closing.title, workspace: activeWorkspace });
+    if (closedTabs.length > 50) closedTabs.length = 50;
+  }
+  const ws = closing ? closing.workspace : activeWorkspace;
   tabs.splice(i, 1);
   native({ cmd: "tab:close", id });
   if (activeId === id) {
@@ -555,6 +563,23 @@ function closeTab(id) {
   renderWorkspaceButton();
   if (activeId) native({ cmd: "tab:activate", id: activeId });
   saveSession();
+}
+
+// Bring back the most recently closed page, into the workspace it came from.
+function reopenClosed() {
+  const c = closedTabs.shift();
+  if (!c) {
+    toast("Nothing to reopen.");
+    return;
+  }
+  const was = activeWorkspace;
+  activeWorkspace = c.workspace;
+  addTab("newtab");
+  goTo(c.url);
+  activeWorkspace = was;
+  renderWorkspaceButton();
+  saveSession();
+  toast("Reopened closed tab.");
 }
 
 // Move to the next (or previous) tab in the active workspace, wrapping round.
@@ -1517,6 +1542,9 @@ function paletteActions() {
     { label: "Zoom out", sub: "Ctrl -", icon: "i-zoom-out", run: () => zoom("out") },
     { label: "Reset zoom", sub: "Ctrl 0", icon: "i-reset", run: () => zoom("reset") },
     { label: "Bookmark this page", sub: "Ctrl D", icon: "i-bookmark", run: toggleBookmark },
+    { label: "Reopen closed tab", sub: "Ctrl Shift T", icon: "i-undo", run: reopenClosed },
+    { label: "Print this page", sub: "Ctrl P", icon: "i-print", run: () => runShortcut("print") },
+    { label: "Reader mode", icon: "i-reader", run: () => runShortcut("reader") },
     { label: "Customise appearance", icon: "i-palette", run: () => openSettings("appearance") },
     { label: "Open Protection Centre", icon: "i-shield", run: () => openPage("privacy") },
   ];
@@ -1724,6 +1752,23 @@ function runShortcut(name) {
     case "prev-tab":
       cycleTab(-1);
       return true;
+    case "reopen-closed":
+      reopenClosed();
+      return true;
+    case "print":
+      {
+        const t = activeTab();
+        if (t && t.external) native({ cmd: "tab:print", id: t.id });
+        else toast("Print applies to web pages.");
+        return true;
+      }
+    case "reader":
+      {
+        const t = activeTab();
+        if (t && t.external) native({ cmd: "tab:reader", id: t.id });
+        else toast("Reader mode applies to web pages.");
+        return true;
+      }
     case "reload":
       if (t && t.external) native({ cmd: "nav:reload", id: t.id });
       else spin(els.reload);
@@ -1756,6 +1801,7 @@ function shortcutForKey(e) {
   if (e.shiftKey) {
     if (k === "n") return "new-workspace";
     if (k === "j") return "downloads";
+    if (k === "t") return "reopen-closed";
     return null;
   }
   if (k === "t") return "new-tab";
@@ -1772,6 +1818,7 @@ function shortcutForKey(e) {
   if (k === "+" || k === "=") return "zoom-in";
   if (k === "-") return "zoom-out";
   if (k === "0") return "zoom-reset";
+  if (k === "p") return "print";
   if (k >= "1" && k <= "9") return "tab-" + k;
   return null;
 }
@@ -1842,6 +1889,9 @@ function wire() {
       else if (action === "bookmarks") openPage("bookmarks");
       else if (action === "downloads") openPage("downloads");
       else if (action === "new-workspace") newWorkspace();
+      else if (action === "reopen-closed") reopenClosed();
+      else if (action === "print") runShortcut("print");
+      else if (action === "reader") runShortcut("reader");
       else if (action === "find") openFind();
       else if (action === "zoom-in") zoom("in");
       else if (action === "zoom-out") zoom("out");
@@ -1943,6 +1993,12 @@ function wire() {
   // history
   $("#history-search").addEventListener("input", () => renderHistory());
   $("#history-clear").addEventListener("click", clearHistory);
+
+  // session
+  $("#session-clear")?.addEventListener("click", () => {
+    clearSession();
+    toast("Saved session cleared.");
+  });
 
   // bookmarks
   $("#bookmarks-search")?.addEventListener("input", () => renderBookmarks());
